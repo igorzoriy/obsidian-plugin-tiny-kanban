@@ -1,0 +1,9 @@
+{
+  "id": "tiny-kanban",
+  "name": "Tiny Kanban",
+  "version": "0.1.0",
+  "minAppVersion": "1.10.0",
+  "description": "A minimal kanban view for Bases: three columns, multiple boards, drag tickets between them.",
+  "author": "Igor Zoriy",
+  "isDesktopOnly": false
+}

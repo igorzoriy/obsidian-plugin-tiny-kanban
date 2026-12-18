@@ -1,0 +1,98 @@
+.tiny-kanban {
+  height: 100%;
+  overflow: auto;
+  padding: var(--size-4-2) var(--size-4-3);
+}
+
+.tiny-kanban .tk-empty {
+  color: var(--text-muted);
+  padding: var(--size-4-4);
+}
+
+.tiny-kanban .tk-board {
+  margin-bottom: var(--size-4-6);
+}
+
+.tiny-kanban .tk-board-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+
+.tiny-kanban .tk-count {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
+}
+
+.tiny-kanban .tk-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: var(--size-4-3);
+}
+
+.tiny-kanban .tk-column {
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tiny-kanban .tk-column-header {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  padding: 0 var(--size-2-2) var(--size-4-2);
+}
+
+.tiny-kanban .tk-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-height: 48px;
+  flex: 1;
+}
+
+.tiny-kanban .tk-card {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2) var(--size-4-3);
+  cursor: grab;
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.tiny-kanban .tk-card:hover {
+  border-color: var(--background-modifier-border-hover);
+  box-shadow: var(--shadow-s);
+}
+
+.tiny-kanban .tk-card.is-dragging {
+  opacity: 0.4;
+}
+
+.tiny-kanban .tk-card-prop {
+  display: flex;
+  gap: var(--size-4-1);
+  margin-top: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.tiny-kanban .tk-card-prop-name {
+  color: var(--text-faint);
+}
+
+.tiny-kanban .tk-drop-indicator {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--interactive-accent);
+}

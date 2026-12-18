@@ -1,0 +1,304 @@
+import { BasesEntry, BasesView, Keymap, Menu, QueryController, TFile } from "obsidian";
+
+export const VIEW_TYPE = "tiny-kanban";
+
+export const COLUMNS = [
+  { id: "to do", title: "To do" },
+  { id: "in progress", title: "In progress" },
+  { id: "done", title: "Done" },
+] as const;
+
+const NO_BOARD = "";
+const ORDER_STEP = 1024;
+
+interface Card {
+  entry: BasesEntry;
+  file: TFile;
+  board: string;
+  status: string;
+  order: number | null;
+}
+
+export class KanbanView extends BasesView {
+  type = VIEW_TYPE;
+
+  private rootEl: HTMLElement;
+  private cards: Card[] = [];
+  private dragged: Card | null = null;
+  private dropIndicator: HTMLElement;
+
+  constructor(controller: QueryController, containerEl: HTMLElement) {
+    super(controller);
+    this.rootEl = containerEl.createDiv({ cls: "tiny-kanban" });
+    this.dropIndicator = createDiv({ cls: "tk-drop-indicator" });
+  }
+
+  onDataUpdated(): void {
+    this.render();
+  }
+
+  // ---- config ---------------------------------------------------------
+
+  private propKey(optionKey: string, fallback: string): string {
+    const id = this.config.getAsPropertyId(optionKey) ?? fallback;
+    return id.replace(/^note\./, "");
+  }
+
+  private get statusKey() {
+    return this.propKey("statusProperty", "note.status");
+  }
+
+  private get boardKey() {
+    return this.propKey("boardProperty", "note.project");
+  }
+
+  private get orderKey() {
+    const v = this.config.get("orderProperty");
+    return typeof v === "string" && v.trim() ? v.trim() : "manual_order";
+  }
+
+  // ---- data -----------------------------------------------------------
+
+  private readCards(): Card[] {
+    const statusKey = this.statusKey;
+    const boardKey = this.boardKey;
+    const orderKey = this.orderKey;
+    const validStatuses: string[] = COLUMNS.map((c) => c.id);
+
+    return this.data.data.map((entry) => {
+      const fm = this.app.metadataCache.getFileCache(entry.file)?.frontmatter ?? {};
+      const rawStatus = scalar(fm[statusKey]).toLowerCase();
+      const rawOrder = fm[orderKey];
+      return {
+        entry,
+        file: entry.file,
+        board: scalar(fm[boardKey]),
+        status: validStatuses.includes(rawStatus) ? rawStatus : COLUMNS[0].id,
+        order: typeof rawOrder === "number" && isFinite(rawOrder) ? rawOrder : null,
+      };
+    });
+  }
+
+  private boardNames(): string[] {
+    const names = [...new Set(this.cards.map((c) => c.board))];
+    return names.sort((a, b) => {
+      if (a === NO_BOARD) return 1;
+      if (b === NO_BOARD) return -1;
+      return a.localeCompare(b);
+    });
+  }
+
+  private columnCards(board: string, status: string, exclude?: Card): Card[] {
+    return this.cards
+      .filter((c) => c.board === board && c.status === status && c !== exclude)
+      .sort(compareCards);
+  }
+
+  // ---- rendering ------------------------------------------------------
+
+  private render(): void {
+    const scrollTop = this.rootEl.scrollTop;
+    const scrollLeft = this.rootEl.scrollLeft;
+    this.rootEl.empty();
+    this.cards = this.readCards();
+
+    if (this.cards.length === 0) {
+      this.rootEl.createDiv({ cls: "tk-empty", text: "No tickets match this view." });
+      return;
+    }
+
+    for (const board of this.boardNames()) {
+      const boardCards = this.cards.filter((c) => c.board === board);
+      const boardEl = this.rootEl.createDiv({ cls: "tk-board" });
+      const header = boardEl.createDiv({ cls: "tk-board-header" });
+      header.createSpan({ cls: "tk-board-title", text: board === NO_BOARD ? "No board" : board });
+      header.createSpan({ cls: "tk-count", text: String(boardCards.length) });
+
+      const columnsEl = boardEl.createDiv({ cls: "tk-columns" });
+      for (const col of COLUMNS) {
+        const cards = this.columnCards(board, col.id);
+        const colEl = columnsEl.createDiv({ cls: "tk-column" });
+        colEl.dataset.status = col.id;
+        const colHeader = colEl.createDiv({ cls: "tk-column-header" });
+        colHeader.createSpan({ text: col.title });
+        colHeader.createSpan({ cls: "tk-count", text: String(cards.length) });
+
+        const listEl = colEl.createDiv({ cls: "tk-cards" });
+        for (const card of cards) this.renderCard(listEl, card);
+        this.attachDropTarget(listEl, board, col.id);
+      }
+    }
+
+    this.rootEl.scrollTop = scrollTop;
+    this.rootEl.scrollLeft = scrollLeft;
+  }
+
+  private renderCard(parent: HTMLElement, card: Card): void {
+    const el = parent.createDiv({ cls: "tk-card", attr: { draggable: "true" } });
+    el.createDiv({ cls: "tk-card-title", text: card.file.basename });
+
+    const skip = new Set(["file.name", "file.basename", `note.${this.statusKey}`, `note.${this.boardKey}`, `note.${this.orderKey}`]);
+    for (const prop of this.config.getOrder()) {
+      if (skip.has(prop)) continue;
+      const value = card.entry.getValue(prop);
+      if (!value || !value.isTruthy()) continue;
+      const propEl = el.createDiv({ cls: "tk-card-prop" });
+      propEl.createSpan({ cls: "tk-card-prop-name", text: this.config.getDisplayName(prop) });
+      propEl.createSpan({ cls: "tk-card-prop-value", text: value.toString() });
+    }
+
+    el.addEventListener("click", (evt) => {
+      void this.app.workspace.openLinkText(card.file.path, "", Keymap.isModEvent(evt));
+    });
+    el.addEventListener("contextmenu", (evt) => {
+      evt.preventDefault();
+      this.showCardMenu(card, evt);
+    });
+    el.addEventListener("dragstart", (evt) => {
+      this.dragged = card;
+      evt.dataTransfer?.setData("text/plain", card.file.path);
+      if (evt.dataTransfer) evt.dataTransfer.effectAllowed = "move";
+      el.addClass("is-dragging");
+    });
+    el.addEventListener("dragend", () => {
+      this.dragged = null;
+      el.removeClass("is-dragging");
+      this.dropIndicator.detach();
+    });
+  }
+
+  // ---- moving ---------------------------------------------------------
+
+  private attachDropTarget(listEl: HTMLElement, board: string, status: string): void {
+    const indexAt = (clientY: number): number => {
+      const els = Array.from(listEl.querySelectorAll<HTMLElement>(".tk-card:not(.is-dragging)"));
+      const i = els.findIndex((e) => {
+        const r = e.getBoundingClientRect();
+        return clientY < r.top + r.height / 2;
+      });
+      return i === -1 ? els.length : i;
+    };
+
+    listEl.addEventListener("dragover", (evt) => {
+      if (!this.dragged) return;
+      evt.preventDefault();
+      if (evt.dataTransfer) evt.dataTransfer.dropEffect = "move";
+      const els = Array.from(listEl.querySelectorAll<HTMLElement>(".tk-card:not(.is-dragging)"));
+      const idx = indexAt(evt.clientY);
+      listEl.insertBefore(this.dropIndicator, els[idx] ?? null);
+    });
+    listEl.addEventListener("dragleave", (evt) => {
+      if (!listEl.contains(evt.relatedTarget as Node)) this.dropIndicator.detach();
+    });
+    listEl.addEventListener("drop", (evt) => {
+      const card = this.dragged;
+      if (!card) return;
+      evt.preventDefault();
+      const idx = indexAt(evt.clientY);
+      // Optimistic DOM move so the card doesn't jump back while the file is written.
+      const cardEl = listEl.ownerDocument.querySelector(".tk-card.is-dragging");
+      if (cardEl && this.dropIndicator.parentElement === listEl) listEl.insertBefore(cardEl, this.dropIndicator);
+      this.dropIndicator.detach();
+      void this.moveCard(card, board, status, idx);
+    });
+  }
+
+  private showCardMenu(card: Card, evt: MouseEvent): void {
+    const menu = new Menu();
+    for (const col of COLUMNS) {
+      menu.addItem((item) =>
+        item
+          .setTitle(col.title)
+          .setSection("status")
+          .setChecked(card.status === col.id)
+          .onClick(() => this.moveCard(card, card.board, col.id)),
+      );
+    }
+    for (const board of this.boardNames()) {
+      menu.addItem((item) =>
+        item
+          .setTitle(board === NO_BOARD ? "No board" : `Move to ${board}`)
+          .setSection("board")
+          .setChecked(card.board === board)
+          .onClick(() => this.moveCard(card, board, card.status)),
+      );
+    }
+    menu.addItem((item) =>
+      item
+        .setTitle("Open in new tab")
+        .setIcon("file-plus")
+        .setSection("open")
+        .onClick(() => this.app.workspace.openLinkText(card.file.path, "", "tab")),
+    );
+    menu.showAtMouseEvent(evt);
+  }
+
+  /** Move `card` into (board, status) at `index` (defaults to the end of the column). */
+  private async moveCard(card: Card, board: string, status: string, index?: number): Promise<void> {
+    const others = this.columnCards(board, status, card);
+    const idx = Math.max(0, Math.min(index ?? others.length, others.length));
+
+    // No-op: dropped back where it already was.
+    if (card.board === board && card.status === status) {
+      const current = this.columnCards(board, status).indexOf(card);
+      if (current === idx) return;
+    }
+
+    const prev = others[idx - 1];
+    const next = others[idx];
+    const updates = new Map<Card, number | null>();
+
+    const needsRenumber =
+      (prev && prev.order === null) ||
+      (next && next.order === null) ||
+      (prev && next && (next.order as number) - (prev.order as number) < 1e-6);
+
+    if (needsRenumber) {
+      const ordered = [...others.slice(0, idx), card, ...others.slice(idx)];
+      ordered.forEach((c, i) => {
+        const order = (i + 1) * ORDER_STEP;
+        if (c === card || c.order !== order) updates.set(c, order);
+      });
+    } else if (prev && next) {
+      updates.set(card, ((prev.order as number) + (next.order as number)) / 2);
+    } else if (prev) {
+      updates.set(card, (prev.order as number) + ORDER_STEP);
+    } else if (next) {
+      updates.set(card, (next.order as number) - ORDER_STEP);
+    } else {
+      updates.set(card, card.order);
+    }
+
+    const statusKey = this.statusKey;
+    const boardKey = this.boardKey;
+    const orderKey = this.orderKey;
+
+    for (const [c, order] of updates) {
+      await this.app.fileManager.processFrontMatter(c.file, (fm) => {
+        if (c === card) {
+          fm[statusKey] = status;
+          if (card.board !== board) {
+            if (board === NO_BOARD) delete fm[boardKey];
+            else fm[boardKey] = board;
+          }
+        }
+        if (order !== null) fm[orderKey] = order;
+      });
+    }
+  }
+}
+
+function scalar(v: unknown): string {
+  if (Array.isArray(v)) v = v[0];
+  if (v === null || v === undefined) return "";
+  return String(v).trim();
+}
+
+function compareCards(a: Card, b: Card): number {
+  if (a.order !== b.order) {
+    if (a.order === null) return 1;
+    if (b.order === null) return -1;
+    return a.order - b.order;
+  }
+  return a.file.basename.localeCompare(b.file.basename);
+}
