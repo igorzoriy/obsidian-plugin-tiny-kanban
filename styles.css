@@ -99,6 +99,10 @@
   min-width: 0;
 }
 
+.tiny-kanban .tk-card:not([data-status="in progress"]):not([data-status="done"]) {
+  --tk-status-color: var(--background-modifier-border);
+}
+
 .tiny-kanban [data-status="in progress"] {
   --tk-status-color: var(--color-yellow);
 }
@@ -149,7 +153,6 @@
 /* ---- cards (tickets) ----------------------------------------------- */
 
 .tiny-kanban .tk-card {
-  --tk-status-color: var(--background-modifier-border);
   position: relative;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);

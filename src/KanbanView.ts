@@ -208,8 +208,11 @@ export class KanbanView extends BasesView {
       evt.preventDefault();
       const idx = indexAt(evt.clientY);
       // Optimistic DOM move so the card doesn't jump back while the file is written.
-      const cardEl = listEl.ownerDocument.querySelector(".tk-card.is-dragging");
-      if (cardEl && this.dropIndicator.parentElement === listEl) listEl.insertBefore(cardEl, this.dropIndicator);
+      const cardEl = listEl.ownerDocument.querySelector<HTMLElement>(".tk-card.is-dragging");
+      if (cardEl && this.dropIndicator.parentElement === listEl) {
+        listEl.insertBefore(cardEl, this.dropIndicator);
+        cardEl.dataset.status = status;
+      }
       this.dropIndicator.detach();
       void this.moveCard(card, board, status, idx);
     });
