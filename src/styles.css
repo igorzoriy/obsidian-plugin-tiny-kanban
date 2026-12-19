@@ -65,18 +65,32 @@
   background: var(--background-modifier-hover);
 }
 
+.tiny-kanban .tk-board[data-color="blue"] { --tk-board-color: var(--color-blue); }
+.tiny-kanban .tk-board[data-color="purple"] { --tk-board-color: var(--color-purple); }
+.tiny-kanban .tk-board[data-color="green"] { --tk-board-color: var(--color-green); }
+.tiny-kanban .tk-board[data-color="orange"] { --tk-board-color: var(--color-orange); }
+.tiny-kanban .tk-board[data-color="cyan"] { --tk-board-color: var(--color-cyan); }
+.tiny-kanban .tk-board[data-color="pink"] { --tk-board-color: var(--color-pink); }
+.tiny-kanban .tk-board[data-color="yellow"] { --tk-board-color: var(--color-yellow); }
+.tiny-kanban .tk-board[data-color="red"] { --tk-board-color: var(--color-red); }
+
 .tiny-kanban .tk-board-progress {
+  appearance: none;
   margin-left: auto;
   width: 96px;
   height: 4px;
+  border: none;
   border-radius: 2px;
   overflow: hidden;
   background: var(--background-modifier-border);
 }
 
-.tiny-kanban .tk-board-progress-bar {
-  height: 100%;
-  border-radius: inherit;
+.tiny-kanban .tk-board-progress::-webkit-progress-bar {
+  background: var(--background-modifier-border);
+}
+
+.tiny-kanban .tk-board-progress::-webkit-progress-value {
+  border-radius: 2px;
   background: var(--tk-board-color);
   transition: width 200ms ease;
 }
@@ -231,7 +245,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tiny-kanban .tk-card,
   .tiny-kanban .tk-cards,
-  .tiny-kanban .tk-board-progress-bar {
+  .tiny-kanban .tk-board-progress::-webkit-progress-value {
     transition: none;
   }
   .tiny-kanban .tk-card:hover {

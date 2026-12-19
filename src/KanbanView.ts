@@ -112,14 +112,16 @@ export class KanbanView extends BasesView {
       const boardCards = this.cards.filter((c) => c.board === board);
       const boardEl = this.rootEl.createDiv({ cls: "tk-board" });
       if (board === NO_BOARD) boardEl.addClass("is-unassigned");
-      else boardEl.style.setProperty("--tk-board-color", `var(--color-${boardColor(board)})`);
+      else boardEl.dataset.color = boardColor(board);
       const header = boardEl.createDiv({ cls: "tk-board-header" });
       header.createSpan({ cls: "tk-board-dot" });
       header.createSpan({ cls: "tk-board-title", text: board === NO_BOARD ? "No board" : board });
       header.createSpan({ cls: "tk-count", text: String(boardCards.length) });
       const done = boardCards.filter((c) => c.status === "done").length;
-      const progress = header.createDiv({ cls: "tk-board-progress", attr: { "aria-label": `${done} of ${boardCards.length} done` } });
-      progress.createDiv({ cls: "tk-board-progress-bar" }).style.width = `${(done / boardCards.length) * 100}%`;
+      header.createEl("progress", {
+        cls: "tk-board-progress",
+        attr: { value: done, max: boardCards.length, "aria-label": `${done} of ${boardCards.length} done` },
+      });
 
       const columnsEl = boardEl.createDiv({ cls: "tk-columns" });
       for (const col of COLUMNS) {

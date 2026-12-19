@@ -36,4 +36,4 @@ npm install
 npm run build   # or `npm run dev` to watch
 ```
 
-Copy or symlink `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/tiny-kanban/`.
+The build writes `main.js`, `manifest.json` and `styles.css` to `dist/`. Copy that folder to `<vault>/.obsidian/plugins/tiny-kanban/`, or symlink it there.

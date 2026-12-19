@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Minimal kanban view for Obsidian Bases",
-  "main": "main.js",
+  "main": "dist/main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
