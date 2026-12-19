@@ -9,6 +9,7 @@ export const COLUMNS = [
 ] as const;
 
 const NO_BOARD = "";
+const BOARD_COLORS = ["blue", "purple", "green", "orange", "cyan", "pink", "yellow", "red"];
 const ORDER_STEP = 1024;
 
 interface Card {
@@ -110,9 +111,15 @@ export class KanbanView extends BasesView {
     for (const board of this.boardNames()) {
       const boardCards = this.cards.filter((c) => c.board === board);
       const boardEl = this.rootEl.createDiv({ cls: "tk-board" });
+      if (board === NO_BOARD) boardEl.addClass("is-unassigned");
+      else boardEl.style.setProperty("--tk-board-color", `var(--color-${boardColor(board)})`);
       const header = boardEl.createDiv({ cls: "tk-board-header" });
+      header.createSpan({ cls: "tk-board-dot" });
       header.createSpan({ cls: "tk-board-title", text: board === NO_BOARD ? "No board" : board });
       header.createSpan({ cls: "tk-count", text: String(boardCards.length) });
+      const done = boardCards.filter((c) => c.status === "done").length;
+      const progress = header.createDiv({ cls: "tk-board-progress", attr: { "aria-label": `${done} of ${boardCards.length} done` } });
+      progress.createDiv({ cls: "tk-board-progress-bar" }).style.width = `${(done / boardCards.length) * 100}%`;
 
       const columnsEl = boardEl.createDiv({ cls: "tk-columns" });
       for (const col of COLUMNS) {
@@ -120,7 +127,9 @@ export class KanbanView extends BasesView {
         const colEl = columnsEl.createDiv({ cls: "tk-column" });
         colEl.dataset.status = col.id;
         const colHeader = colEl.createDiv({ cls: "tk-column-header" });
-        colHeader.createSpan({ text: col.title });
+        const colTitle = colHeader.createSpan({ cls: "tk-column-title" });
+        colTitle.createSpan({ cls: "tk-status-dot" });
+        colTitle.createSpan({ text: col.title });
         colHeader.createSpan({ cls: "tk-count", text: String(cards.length) });
 
         const listEl = colEl.createDiv({ cls: "tk-cards" });
@@ -135,14 +144,17 @@ export class KanbanView extends BasesView {
 
   private renderCard(parent: HTMLElement, card: Card): void {
     const el = parent.createDiv({ cls: "tk-card", attr: { draggable: "true" } });
+    el.dataset.status = card.status;
     el.createDiv({ cls: "tk-card-title", text: card.file.basename });
+    let propsEl: HTMLElement | null = null;
 
     const skip = new Set(["file.name", "file.basename", `note.${this.statusKey}`, `note.${this.boardKey}`, `note.${this.orderKey}`]);
     for (const prop of this.config.getOrder()) {
       if (skip.has(prop)) continue;
       const value = card.entry.getValue(prop);
       if (!value || !value.isTruthy()) continue;
-      const propEl = el.createDiv({ cls: "tk-card-prop" });
+      propsEl ??= el.createDiv({ cls: "tk-card-props" });
+      const propEl = propsEl.createDiv({ cls: "tk-card-prop" });
       propEl.createSpan({ cls: "tk-card-prop-name", text: this.config.getDisplayName(prop) });
       propEl.createSpan({ cls: "tk-card-prop-value", text: value.toString() });
     }
@@ -196,8 +208,11 @@ export class KanbanView extends BasesView {
       evt.preventDefault();
       const idx = indexAt(evt.clientY);
       // Optimistic DOM move so the card doesn't jump back while the file is written.
-      const cardEl = listEl.ownerDocument.querySelector(".tk-card.is-dragging");
-      if (cardEl && this.dropIndicator.parentElement === listEl) listEl.insertBefore(cardEl, this.dropIndicator);
+      const cardEl = listEl.ownerDocument.querySelector<HTMLElement>(".tk-card.is-dragging");
+      if (cardEl && this.dropIndicator.parentElement === listEl) {
+        listEl.insertBefore(cardEl, this.dropIndicator);
+        cardEl.dataset.status = status;
+      }
       this.dropIndicator.detach();
       void this.moveCard(card, board, status, idx);
     });
@@ -292,6 +307,13 @@ function scalar(v: unknown): string {
   if (Array.isArray(v)) v = v[0];
   if (v === null || v === undefined) return "";
   return String(v).trim();
+}
+
+/** Stable colour per board name, drawn from Obsidian's theme palette. */
+function boardColor(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return BOARD_COLORS[Math.abs(h) % BOARD_COLORS.length];
 }
 
 function compareCards(a: Card, b: Card): number {

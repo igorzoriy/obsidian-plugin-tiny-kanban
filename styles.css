@@ -1,32 +1,87 @@
 .tiny-kanban {
   height: 100%;
   overflow: auto;
-  padding: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-3) var(--size-4-4);
 }
 
 .tiny-kanban .tk-empty {
   color: var(--text-muted);
-  padding: var(--size-4-4);
-}
-
-.tiny-kanban .tk-board {
-  margin-bottom: var(--size-4-6);
-}
-
-.tiny-kanban .tk-board-header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  margin-bottom: var(--size-4-2);
-  font-weight: var(--font-semibold);
-  font-size: var(--font-ui-medium);
+  padding: var(--size-4-8);
+  text-align: center;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-l);
 }
 
 .tiny-kanban .tk-count {
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
   font-weight: normal;
+  font-variant-numeric: tabular-nums;
 }
+
+/* ---- boards (projects) --------------------------------------------- */
+
+.tiny-kanban .tk-board {
+  --tk-board-color: var(--interactive-accent);
+  margin-bottom: var(--size-4-6);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-top: 3px solid var(--tk-board-color);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--tk-board-color) 4%, var(--background-primary));
+}
+
+.tiny-kanban .tk-board.is-unassigned {
+  --tk-board-color: var(--text-faint);
+  border-top-style: dashed;
+  background: var(--background-primary);
+}
+
+.tiny-kanban .tk-board-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+
+.tiny-kanban .tk-board-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tk-board-color);
+}
+
+.tiny-kanban .tk-board.is-unassigned .tk-board-title {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.tiny-kanban .tk-board-header .tk-count {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+
+.tiny-kanban .tk-board-progress {
+  margin-left: auto;
+  width: 96px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--background-modifier-border);
+}
+
+.tiny-kanban .tk-board-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tk-board-color);
+  transition: width 200ms ease;
+}
+
+/* ---- columns ------------------------------------------------------- */
 
 .tiny-kanban .tk-columns {
   display: grid;
@@ -35,6 +90,7 @@
 }
 
 .tiny-kanban .tk-column {
+  --tk-status-color: var(--text-faint);
   background: var(--background-secondary);
   border-radius: var(--radius-m);
   padding: var(--size-4-2);
@@ -43,13 +99,41 @@
   min-width: 0;
 }
 
+.tiny-kanban .tk-card:not([data-status="in progress"]):not([data-status="done"]) {
+  --tk-status-color: var(--background-modifier-border);
+}
+
+.tiny-kanban [data-status="in progress"] {
+  --tk-status-color: var(--color-yellow);
+}
+
+.tiny-kanban [data-status="done"] {
+  --tk-status-color: var(--color-green);
+}
+
 .tiny-kanban .tk-column-header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
-  padding: 0 var(--size-2-2) var(--size-4-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: var(--size-2-2) var(--size-2-3) var(--size-4-2);
+}
+
+.tiny-kanban .tk-column-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.tiny-kanban .tk-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tk-status-color);
 }
 
 .tiny-kanban .tk-cards {
@@ -58,31 +142,78 @@
   gap: var(--size-4-2);
   min-height: 48px;
   flex: 1;
+  border-radius: var(--radius-s);
+  transition: background-color 120ms ease;
 }
 
+.tiny-kanban .tk-cards:has(.tk-drop-indicator) {
+  background: var(--background-modifier-hover);
+}
+
+/* ---- cards (tickets) ----------------------------------------------- */
+
 .tiny-kanban .tk-card {
+  position: relative;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--tk-status-color);
   border-radius: var(--radius-s);
   padding: var(--size-4-2) var(--size-4-3);
   cursor: grab;
   font-size: var(--font-ui-small);
   overflow-wrap: anywhere;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 120ms ease, transform 120ms ease, border-color 120ms ease;
 }
 
 .tiny-kanban .tk-card:hover {
-  border-color: var(--background-modifier-border-hover);
+  border-top-color: var(--background-modifier-border-hover);
+  border-right-color: var(--background-modifier-border-hover);
+  border-bottom-color: var(--background-modifier-border-hover);
   box-shadow: var(--shadow-s);
+  transform: translateY(-1px);
+}
+
+.tiny-kanban .tk-card:active {
+  cursor: grabbing;
 }
 
 .tiny-kanban .tk-card.is-dragging {
   opacity: 0.4;
+  transform: none;
+  box-shadow: none;
+}
+
+.tiny-kanban .tk-card-title {
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+  line-height: var(--line-height-tight);
+}
+
+.tiny-kanban .tk-card[data-status="done"] .tk-card-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+
+.tiny-kanban .tk-card[data-status="done"] {
+  background: color-mix(in srgb, var(--background-primary) 70%, var(--background-secondary));
+}
+
+.tiny-kanban .tk-card-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-2);
 }
 
 .tiny-kanban .tk-card-prop {
-  display: flex;
-  gap: var(--size-4-1);
-  margin-top: var(--size-2-2);
+  display: inline-flex;
+  gap: var(--size-2-2);
+  max-width: 100%;
+  padding: 1px var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
@@ -95,4 +226,15 @@
   height: 3px;
   border-radius: 2px;
   background: var(--interactive-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tiny-kanban .tk-card,
+  .tiny-kanban .tk-cards,
+  .tiny-kanban .tk-board-progress-bar {
+    transition: none;
+  }
+  .tiny-kanban .tk-card:hover {
+    transform: none;
+  }
 }
