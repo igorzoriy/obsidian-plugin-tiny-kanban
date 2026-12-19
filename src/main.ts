@@ -23,6 +23,13 @@ export default class TinyKanbanPlugin extends Plugin {
           filter: (p) => p.startsWith("note."),
         },
         {
+          type: "property",
+          key: "priorityProperty",
+          displayName: "Priority property",
+          default: "note.priority",
+          filter: (p) => p.startsWith("note."),
+        },
+        {
           type: "text",
           key: "orderProperty",
           displayName: "Order property",

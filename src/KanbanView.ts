@@ -8,6 +8,14 @@ export const COLUMNS = [
   { id: "done", title: "Done" },
 ] as const;
 
+export const PRIORITIES = [
+  { id: "high", title: "High" },
+  { id: "medium", title: "Medium" },
+  { id: "low", title: "Low" },
+] as const;
+
+const DEFAULT_PRIORITY = "medium";
+
 const NO_BOARD = "";
 const BOARD_COLORS = ["blue", "purple", "green", "orange", "cyan", "pink", "yellow", "red"];
 const ORDER_STEP = 1024;
@@ -17,6 +25,7 @@ interface Card {
   file: TFile;
   board: string;
   status: string;
+  priority: string;
   order: number | null;
 }
 
@@ -53,6 +62,10 @@ export class KanbanView extends BasesView {
     return this.propKey("boardProperty", "note.project");
   }
 
+  private get priorityKey() {
+    return this.propKey("priorityProperty", "note.priority");
+  }
+
   private get orderKey() {
     const v = this.config.get("orderProperty");
     return typeof v === "string" && v.trim() ? v.trim() : "manual_order";
@@ -64,17 +77,21 @@ export class KanbanView extends BasesView {
     const statusKey = this.statusKey;
     const boardKey = this.boardKey;
     const orderKey = this.orderKey;
+    const priorityKey = this.priorityKey;
     const validStatuses: string[] = COLUMNS.map((c) => c.id);
+    const validPriorities: string[] = PRIORITIES.map((p) => p.id);
 
     return this.data.data.map((entry) => {
       const fm = this.app.metadataCache.getFileCache(entry.file)?.frontmatter ?? {};
       const rawStatus = scalar(fm[statusKey]).toLowerCase();
+      const rawPriority = scalar(fm[priorityKey]).toLowerCase();
       const rawOrder = fm[orderKey];
       return {
         entry,
         file: entry.file,
         board: scalar(fm[boardKey]),
         status: validStatuses.includes(rawStatus) ? rawStatus : COLUMNS[0].id,
+        priority: validPriorities.includes(rawPriority) ? rawPriority : DEFAULT_PRIORITY,
         order: typeof rawOrder === "number" && isFinite(rawOrder) ? rawOrder : null,
       };
     });
@@ -147,10 +164,27 @@ export class KanbanView extends BasesView {
   private renderCard(parent: HTMLElement, card: Card): void {
     const el = parent.createDiv({ cls: "tk-card", attr: { draggable: "true" } });
     el.dataset.status = card.status;
-    el.createDiv({ cls: "tk-card-title", text: card.file.basename });
+    el.dataset.priority = card.priority;
+    const titleRow = el.createDiv({ cls: "tk-card-title-row" });
+    titleRow.createDiv({ cls: "tk-card-title", text: card.file.basename });
+    const priority = PRIORITIES.find((p) => p.id === card.priority);
+    if (priority) {
+      titleRow.createSpan({
+        cls: "tk-priority",
+        text: priority.title,
+        attr: { "aria-label": `${priority.title} priority` },
+      });
+    }
     let propsEl: HTMLElement | null = null;
 
-    const skip = new Set(["file.name", "file.basename", `note.${this.statusKey}`, `note.${this.boardKey}`, `note.${this.orderKey}`]);
+    const skip = new Set([
+      "file.name",
+      "file.basename",
+      `note.${this.statusKey}`,
+      `note.${this.boardKey}`,
+      `note.${this.priorityKey}`,
+      `note.${this.orderKey}`,
+    ]);
     for (const prop of this.config.getOrder()) {
       if (skip.has(prop)) continue;
       const value = card.entry.getValue(prop);
@@ -231,6 +265,15 @@ export class KanbanView extends BasesView {
           .onClick(() => this.moveCard(card, card.board, col.id)),
       );
     }
+    for (const p of PRIORITIES) {
+      menu.addItem((item) =>
+        item
+          .setTitle(`${p.title} priority`)
+          .setSection("priority")
+          .setChecked(card.priority === p.id)
+          .onClick(() => this.setPriority(card, p.id)),
+      );
+    }
     for (const board of this.boardNames()) {
       menu.addItem((item) =>
         item
@@ -250,14 +293,29 @@ export class KanbanView extends BasesView {
     menu.showAtMouseEvent(evt);
   }
 
-  /** Move `card` into (board, status) at `index` (defaults to the end of the column). */
+  private async setPriority(card: Card, priority: string): Promise<void> {
+    if (card.priority === priority) return;
+    const priorityKey = this.priorityKey;
+    await this.app.fileManager.processFrontMatter(card.file, (fm) => {
+      fm[priorityKey] = priority;
+    });
+  }
+
+  /**
+   * Move `card` into (board, status) at `index` (defaults to the end of the column).
+   * Columns are sorted by priority first, so the card keeps its priority and is
+   * placed among the cards of the same priority nearest to `index`.
+   */
   private async moveCard(card: Card, board: string, status: string, index?: number): Promise<void> {
-    const others = this.columnCards(board, status, card);
-    const idx = Math.max(0, Math.min(index ?? others.length, others.length));
+    const column = this.columnCards(board, status, card);
+    const colIdx = Math.max(0, Math.min(index ?? column.length, column.length));
+    const samePriority = (c: Card) => c.priority === card.priority;
+    const others = column.filter(samePriority);
+    const idx = column.slice(0, colIdx).filter(samePriority).length;
 
     // No-op: dropped back where it already was.
     if (card.board === board && card.status === status) {
-      const current = this.columnCards(board, status).indexOf(card);
+      const current = this.columnCards(board, status).filter(samePriority).indexOf(card);
       if (current === idx) return;
     }
 
@@ -318,7 +376,15 @@ function boardColor(name: string): string {
   return BOARD_COLORS[Math.abs(h) % BOARD_COLORS.length];
 }
 
+function priorityRank(priority: string): number {
+  const i = PRIORITIES.findIndex((p) => p.id === priority);
+  return i === -1 ? PRIORITIES.length : i;
+}
+
+/** High priority first, then manual order, then name. */
 function compareCards(a: Card, b: Card): number {
+  const byPriority = priorityRank(a.priority) - priorityRank(b.priority);
+  if (byPriority !== 0) return byPriority;
   if (a.order !== b.order) {
     if (a.order === null) return 1;
     if (b.order === null) return -1;

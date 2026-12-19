@@ -198,6 +198,51 @@
   box-shadow: none;
 }
 
+.tiny-kanban .tk-card-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.tiny-kanban .tk-priority {
+  --tk-priority-color: var(--text-faint);
+  flex-shrink: 0;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--tk-priority-color) 15%, transparent);
+  color: var(--tk-priority-color);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  line-height: 1.6;
+}
+
+.tiny-kanban .tk-card[data-priority="high"] .tk-priority { --tk-priority-color: var(--color-red); }
+.tiny-kanban .tk-card[data-priority="medium"] .tk-priority { --tk-priority-color: var(--color-orange); }
+.tiny-kanban .tk-card[data-priority="low"] .tk-priority { --tk-priority-color: var(--color-blue); }
+
+/* High priority: red-tinted card and outline (the left edge keeps the status colour). */
+.tiny-kanban .tk-card[data-priority="high"]:not([data-status="done"]) {
+  border-top-color: color-mix(in srgb, var(--color-red) 45%, var(--background-modifier-border));
+  border-right-color: color-mix(in srgb, var(--color-red) 45%, var(--background-modifier-border));
+  border-bottom-color: color-mix(in srgb, var(--color-red) 45%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--color-red) 6%, var(--background-primary));
+}
+
+.tiny-kanban .tk-card[data-priority="high"]:not([data-status="done"]):hover {
+  border-top-color: var(--color-red);
+  border-right-color: var(--color-red);
+  border-bottom-color: var(--color-red);
+}
+
+.tiny-kanban .tk-card[data-priority="high"]:not([data-status="done"]) .tk-card-title {
+  font-weight: var(--font-semibold);
+}
+
+.tiny-kanban .tk-card[data-status="done"] .tk-priority {
+  opacity: 0.6;
+}
+
 .tiny-kanban .tk-card-title {
   color: var(--text-normal);
   font-weight: var(--font-medium);
