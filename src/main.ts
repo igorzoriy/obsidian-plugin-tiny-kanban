@@ -36,6 +36,12 @@ export default class TinyKanbanPlugin extends Plugin {
           default: "manual_order",
           placeholder: "manual_order",
         },
+        {
+          type: "folder",
+          key: "newTicketFolder",
+          displayName: "New ticket folder",
+          default: "",
+        },
       ],
     });
   }

@@ -1,4 +1,16 @@
-import { BasesEntry, BasesView, Keymap, Menu, QueryController, TFile } from "obsidian";
+import {
+  BasesEntry,
+  BasesView,
+  Keymap,
+  Menu,
+  Notice,
+  QueryController,
+  TFile,
+  TFolder,
+  normalizePath,
+  setIcon,
+} from "obsidian";
+import { NewTicketModal } from "./NewTicketModal";
 
 export const VIEW_TYPE = "tiny-kanban";
 
@@ -69,6 +81,15 @@ export class KanbanView extends BasesView {
   private get orderKey() {
     const v = this.config.get("orderProperty");
     return typeof v === "string" && v.trim() ? v.trim() : "manual_order";
+  }
+
+  /** Folder for new tickets: the view option, else next to the board's tickets, else Obsidian's default. */
+  private newTicketFolder(board: string): string {
+    const v = this.config.get("newTicketFolder");
+    if (typeof v === "string" && v.trim()) return normalizePath(v.trim());
+    const sibling = this.cards.find((c) => c.board === board) ?? this.cards[0];
+    const parent = sibling?.file.parent ?? this.app.fileManager.getNewFileParent("");
+    return parent.path;
   }
 
   // ---- data -----------------------------------------------------------
@@ -154,6 +175,11 @@ export class KanbanView extends BasesView {
         const listEl = colEl.createDiv({ cls: "tk-cards" });
         for (const card of cards) this.renderCard(listEl, card);
         this.attachDropTarget(listEl, board, col.id);
+
+        const addBtn = colEl.createEl("button", { cls: "tk-add-card", attr: { "aria-label": "Add ticket" } });
+        setIcon(addBtn.createSpan({ cls: "tk-add-card-icon" }), "plus");
+        addBtn.createSpan({ text: "Add ticket" });
+        addBtn.addEventListener("click", () => this.promptNewTicket(board, col.id, col.title));
       }
     }
 
@@ -212,6 +238,45 @@ export class KanbanView extends BasesView {
       this.dragged = null;
       el.removeClass("is-dragging");
       this.dropIndicator.detach();
+    });
+  }
+
+  // ---- creating -----------------------------------------------------
+
+  private promptNewTicket(board: string, status: string, statusTitle: string): void {
+    const where = board === NO_BOARD ? statusTitle : `${board} · ${statusTitle}`;
+    new NewTicketModal(this.app, `New ticket in ${where}`, (title) => {
+      this.createTicket(board, status, title).catch((err) => {
+        console.error("Tiny Kanban: could not create ticket", err);
+        new Notice(`Could not create ticket: ${err instanceof Error ? err.message : String(err)}`);
+      });
+    }).open();
+  }
+
+  /** Create a note for a new ticket at the end of its priority group (medium). */
+  private async createTicket(board: string, status: string, title: string): Promise<void> {
+    const folder = this.newTicketFolder(board);
+    if (folder !== "/" && !(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
+      await this.app.vault.createFolder(folder);
+    }
+
+    const name = title.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim() || "Untitled";
+    const base = folder === "/" ? name : `${folder}/${name}`;
+    let path = normalizePath(`${base}.md`);
+    for (let i = 1; this.app.vault.getAbstractFileByPath(path); i++) path = normalizePath(`${base} ${i}.md`);
+
+    const group = this.columnCards(board, status).filter((c) => c.priority === DEFAULT_PRIORITY);
+    const lastOrder = group.reduce<number | null>((max, c) => (c.order !== null && (max === null || c.order > max) ? c.order : max), null);
+    const order = (lastOrder ?? 0) + ORDER_STEP;
+
+    const statusKey = this.statusKey;
+    const boardKey = this.boardKey;
+    const orderKey = this.orderKey;
+    const file = await this.app.vault.create(path, "");
+    await this.app.fileManager.processFrontMatter(file, (fm) => {
+      fm[statusKey] = status;
+      if (board !== NO_BOARD) fm[boardKey] = board;
+      fm[orderKey] = order;
     });
   }
 

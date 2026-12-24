@@ -164,6 +164,38 @@
   background: var(--background-modifier-hover);
 }
 
+.tiny-kanban .tk-add-card {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-3);
+  width: 100%;
+  margin-top: var(--size-4-2);
+  padding: var(--size-2-3) var(--size-4-2);
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.tiny-kanban .tk-add-card:hover,
+.tiny-kanban .tk-add-card:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.tiny-kanban .tk-add-card-icon {
+  display: flex;
+}
+
+.tiny-kanban .tk-add-card-icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
 /* ---- cards (tickets) ----------------------------------------------- */
 
 .tiny-kanban .tk-card {
@@ -290,10 +322,24 @@
 @media (prefers-reduced-motion: reduce) {
   .tiny-kanban .tk-card,
   .tiny-kanban .tk-cards,
+  .tiny-kanban .tk-add-card,
   .tiny-kanban .tk-board-progress::-webkit-progress-value {
     transition: none;
   }
   .tiny-kanban .tk-card:hover {
     transform: none;
   }
+}
+
+/* ---- new ticket modal ---------------------------------------------- */
+
+.tk-new-ticket-modal .tk-new-ticket-input {
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-medium);
+}
+
+.tk-new-ticket-modal .setting-item {
+  margin-top: var(--size-4-3);
 }
